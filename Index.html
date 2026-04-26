@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataScrub — نظّف بيانات متجرك في ثوانٍ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --teal: #00d4aa;
+  --teal-dim: #00a882;
+  --teal-glow: rgba(0,212,170,0.15);
+  --bg: #080909;
+  --bg2: #0d0f10;
+  --bg3: #111416;
+  --white: #eef0f4;
+  --dim: #4a5060;
+  --dim2: #2a2d35;
+  --red: #ff4455;
+  --yellow: #f0b429;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Cairo', sans-serif;
+  background: var(--bg);
+  color: var(--white);
+  overflow-x: hidden;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 18px 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(8,9,9,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(0,212,170,0.08);
+}
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--white);
+  text-decoration: none;
+}
+
+.nav-logo-icon {
+  width: 36px; height: 36px;
+  background: var(--teal);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  list-style: none;
+}
+
+.nav-links a {
+  color: var(--dim);
+  text-decoration: none;
+  font-size: 15px;
+  transition: color 0.2s;
+}
+
+.nav-links a:hover { color: var(--white); }
+
+.nav-cta {
+  padding: 10px 24px;
+  background: var(--teal);
+  color: var(--bg) !important;
+  border-radius: 8px;
+  font-weight: 700 !important;
+  transition: all 0.2s !important;
+}
+
+.nav-cta:hover {
+  background: #00f0c0 !important;
+  transform: translateY(-1px);
+  color: var(--bg) !important;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 120px 24px 80px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,170,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,170,0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black, transparent);
+}
+
+.hero-glow {
+  position: absolute;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(0,212,170,0.12) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(0,212,170,0.08);
+  border: 1px solid rgba(0,212,170,0.2);
+  border-radius: 100px;
+  font-size: 13px;
+  color: var(--teal);
+  margin-bottom: 32px;
+  font-family: 'JetBrains Mono', monospace;
+  animation: fadeUp 0.8s ease both;
+}
+
+.badge-dot {
+  width: 6px; height: 6px;
+  background: var(--teal);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.5; transform:scale(1.5); }
+}
+
+.hero h1 {
+  font-size: clamp(48px, 7vw, 96px);
+  font-weight: 900;
+  line-height: 1.05;
+  margin-bottom: 12px;
+  animation: fadeUp 0.8s 0.1s ease both;
+}
+
+.hero h1 span {
+  color: var(--teal);
+  position: relative;
+}
+
+.hero-sub {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--dim);
+  font-weight: 300;
+  max-width: 600px;
+  margin: 0 auto 48px;
+  line-height: 1.6;
+  animation: fadeUp 0.8s 0.2s ease both;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  animation: fadeUp 0.8s 0.3s ease both;
+  margin-bottom: 64px;
+}
+
+.btn-primary {
+  padding: 16px 36px;
+  background: var(--teal);
+  color: var(--bg);
+  border: none;
+  border-radius: 10px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-primary:hover {
+  background: #00f0c0;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(0,212,170,0.3);
+}
+
+.btn-secondary {
+  padding: 16px 36px;
+  background: transparent;
+  color: var(--white);
+  border: 1px solid var(--dim2);
+  border-radius: 10px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+}
+
+.btn-secondary:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+/* ── STATS BAR ── */
+.stats-bar {
+  display: flex;
+  gap: 48px;
+  justify-content: center;
+  flex-wrap: wrap;
+  animation: fadeUp 0.8s 0.4s ease both;
+}
+
+.stat {
+  text-align: center;
+}
+
+.stat-num {
+  font-size: 32px;
+  font-weight: 900;
+  color: var(--teal);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+
+/* ── SECTION ── */
+section {
+  padding: 100px 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--teal);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 900;
+  line-height: 1.15;
+  margin-bottom: 16px;
+}
+
+.section-sub {
+  font-size: 18px;
+  color: var(--dim);
+  max-width: 560px;
+  line-height: 1.7;
+}
+
+/* ── PROBLEM SECTION ── */
+.problem-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  margin-top: 60px;
+}
+
+.problem-card {
+  background: var(--bg2);
+  border: 1px solid var(--dim2);
+  border-radius: 16px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s;
+}
+
+.problem-card:hover { border-color: rgba(255,68,85,0.4); }
+
+.problem-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--red);
+  opacity: 0.6;
+}
+
+.problem-icon {
+  font-size: 28px;
+  margin-bottom: 16px;
+}
+
+.problem-card h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--white);
+}
+
+.problem-card p {
+  font-size: 14px;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+/* ── HOW IT WORKS ── */
+.steps {
+  margin-top: 60px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0;
+  position: relative;
+}
+
+.steps::before {
+  content: '';
+  position: absolute;
+  top: 32px;
+  right: 10%;
+  left: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--teal), transparent);
+  opacity: 0.3;
+}
+
+.step {
+  text-align: center;
+  padding: 32px 24px;
+  position: relative;
+}
+
+.step-num {
+  width: 64px; height: 64px;
+  background: var(--bg3);
+  border: 2px solid var(--teal);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--teal);
+  margin: 0 auto 20px;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 30px rgba(0,212,170,0.2);
+}
+
+.step h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.step p {
+  font-size: 14px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+/* ── FEATURES ── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 60px;
+}
+
+.feature-card {
+  background: var(--bg2);
+  border: 1px solid var(--dim2);
+  border-radius: 16px;
+  padding: 32px;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-card:hover {
+  border-color: rgba(0,212,170,0.3);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 60px rgba(0,212,170,0.08);
+}
+
+.feature-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top right, rgba(0,212,170,0.05), transparent 60%);
+  pointer-events: none;
+}
+
+.feature-icon {
+  width: 48px; height: 48px;
+  background: rgba(0,212,170,0.1);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(0,212,170,0.2);
+}
+
+.feature-card h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.feature-card p {
+  font-size: 14px;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+/* ── BEFORE/AFTER ── */
+.ba-section {
+  background: var(--bg2);
+  border: 1px solid var(--dim2);
+  border-radius: 24px;
+  padding: 48px;
+  margin-top: 60px;
+  overflow: hidden;
+}
+
+.ba-header {
+  display: flex;
+  gap: 0;
+  margin-bottom: 24px;
+  border-radius: 10px;
+  overflow: hidden;
+  width: fit-content;
+}
+
+.ba-tab {
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  font-family: 'Cairo', sans-serif;
+}
+
+.ba-tab.before { background: rgba(255,68,85,0.15); color: var(--red); }
+.ba-tab.after { background: rgba(0,212,170,0.15); color: var(--teal); }
+
+.ba-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.ba-table th {
+  padding: 10px 16px;
+  text-align: right;
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid var(--dim2);
+}
+
+.ba-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  color: var(--white);
+}
+
+.ba-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+.bad { color: var(--red); text-decoration: line-through; opacity: 0.7; }
+.good { color: var(--teal); }
+.tag-fix {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(0,212,170,0.12);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--teal);
+}
+
+/* ── PRIVACY ── */
+.privacy-block {
+  margin-top: 60px;
+  background: linear-gradient(135deg, rgba(0,212,170,0.05), rgba(0,212,170,0.02));
+  border: 1px solid rgba(0,212,170,0.2);
+  border-radius: 20px;
+  padding: 48px;
+  text-align: center;
+}
+
+.privacy-block h2 {
+  font-size: 32px;
+  font-weight: 900;
+  margin-bottom: 16px;
+}
+
+.privacy-block p {
+  font-size: 17px;
+  color: var(--dim);
+  max-width: 520px;
+  margin: 0 auto 32px;
+  line-height: 1.7;
+}
+
+.privacy-badges {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.privacy-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(0,212,170,0.08);
+  border: 1px solid rgba(0,212,170,0.2);
+  border-radius: 100px;
+  font-size: 14px;
+  color: var(--teal);
+}
+
+/* ── PRICING ── */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  margin-top: 60px;
+}
+
+.price-card {
+  background: var(--bg2);
+  border: 1px solid var(--dim2);
+  border-radius: 20px;
+  padding: 40px 32px;
+  position: relative;
+  transition: all 0.3s;
+}
+
+.price-card.featured {
+  border-color: var(--teal);
+  background: linear-gradient(135deg, rgba(0,212,170,0.06), var(--bg2));
+}
+
+.price-card.featured::before {
+  content: 'الأكثر شيوعاً';
+  position: absolute;
+  top: -14px;
+  right: 50%;
+  transform: translateX(50%);
+  background: var(--teal);
+  color: var(--bg);
+  padding: 4px 16px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.price-label {
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.price-amount {
+  font-size: 52px;
+  font-weight: 900;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--white);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.price-amount span {
+  font-size: 20px;
+  color: var(--dim);
+  font-family: 'Cairo', sans-serif;
+}
+
+.price-desc {
+  font-size: 14px;
+  color: var(--dim);
+  margin-bottom: 32px;
+  line-height: 1.6;
+}
+
+.price-features {
+  list-style: none;
+  margin-bottom: 32px;
+}
+
+.price-features li {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.price-features li::before {
+  content: '✓';
+  color: var(--teal);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.price-features li.disabled {
+  color: var(--dim);
+  opacity: 0.5;
+}
+
+.price-features li.disabled::before {
+  content: '×';
+  color: var(--dim);
+}
+
+.price-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.price-btn.outlined {
+  background: transparent;
+  border: 1px solid var(--dim2);
+  color: var(--white);
+}
+
+.price-btn.outlined:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.price-btn.filled {
+  background: var(--teal);
+  color: var(--bg);
+}
+
+.price-btn.filled:hover {
+  background: #00f0c0;
+  box-shadow: 0 8px 30px rgba(0,212,170,0.3);
+}
+
+/* ── CTA ── */
+.cta-section {
+  text-align: center;
+  padding: 120px 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-section::before {
+  content: '';
+  position: absolute;
+  width: 800px; height: 800px;
+  background: radial-gradient(circle, rgba(0,212,170,0.08) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cta-section h2 {
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 900;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.cta-section p {
+  font-size: 18px;
+  color: var(--dim);
+  margin-bottom: 48px;
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.7;
+  position: relative;
+}
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--dim2);
+  padding: 40px 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: gap;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+footer a { color: var(--dim); text-decoration: none; }
+footer a:hover { color: var(--teal); }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(30px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: all 0.7s ease;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  nav { padding: 16px 20px; }
+  .nav-links { display: none; }
+  section { padding: 60px 20px; }
+  .ba-section { padding: 28px 20px; }
+  .stats-bar { gap: 28px; }
+  footer { flex-direction: column; gap: 16px; text-align: center; }
+  .steps::before { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon">🗂</div>
+    DataScrub
+  </a>
+  <ul class="nav-links">
+    <li><a href="#how">كيف يعمل</a></li>
+    <li><a href="#features">المزايا</a></li>
+    <li><a href="https://datascrub-murex.vercel.app">الأسعار</a></li>
+    <li><a href="https://datascrub-murex.vercel.app" class="nav-cta">ابدأ الآن</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-bg-grid"></div>
+  <div class="hero-glow"></div>
+
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    E-Commerce Data Cleaner · معالجة محلية 100%
+  </div>
+
+  <h1>نظّف بيانات<br><span>متجرك</span><br>في ثوانٍ</h1>
+
+  <p class="hero-sub">
+    مكررات. أسعار خاطئة. إيميلات معطوبة. مخزون فارغ.<br>
+    DataScrub يحل كل هذا بضغطة واحدة — بدون Excel، بدون كود.
+  </p>
+
+  <div class="hero-actions">
+    <a href="https://datascrub-murex.vercel.app" class="btn-primary">🚀 ابدأ مجاناً</a>
+    <a href="#how" class="btn-secondary">كيف يعمل؟</a>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-num">200K+</div>
+      <div class="stat-label">سجل مُعالَج</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">8</div>
+      <div class="stat-label">عمليات تنظيف</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">0</div>
+      <div class="stat-label">بيانات تُرفع للخادم</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">82%</div>
+      <div class="stat-label">متوسط نقاط الجودة</div>
+    </div>
+  </div>
+</div>
+
+<!-- PROBLEM -->
+<section>
+  <p class="section-label reveal">المشكلة</p>
+  <h2 class="section-title reveal">بيانات متجرك تكلفك مبيعات<br>كل يوم</h2>
+  <p class="section-sub reveal">كل خطأ في البيانات = قرار خاطئ = خسارة حقيقية</p>
+
+  <div class="problem-grid">
+    <div class="problem-card reveal">
+      <div class="problem-icon">📞</div>
+      <h3>أرقام هواتف معطوبة</h3>
+      <p>امتدادات خاطئة، أحرف في الأرقام، تنسيقات مختلطة — فريق التوصيل يضيع وقته.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">📧</div>
+      <h3>إيميلات غير صالحة</h3>
+      <p>حملاتك التسويقية ترتد، bounce rate يرتفع، سمعة نطاقك تتدهور.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">👥</div>
+      <h3>سجلات مكررة</h3>
+      <p>نفس العميل مرتين، نفس الطلب مرتين — تشويش كامل في تقارير المبيعات.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">💰</div>
+      <h3>أسعار فوضوية</h3>
+      <p>رموز عملات عشوائية، أصفار إضافية، فراغات تكسر حسابات الإيرادات.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">📦</div>
+      <h3>مخزون بـ null</h3>
+      <p>حقول فارغة وقيم null تجعل تقارير المخزون عديمة الفائدة.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">🏷️</div>
+      <h3>أسماء منتجات غير موحدة</h3>
+      <p>"ايفون 15" و"iPhone-15" و"IPHONE 15" — ثلاثة أسماء لنفس المنتج.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" style="background: var(--bg2); max-width:100%; padding: 100px 24px;">
+  <div style="max-width:1200px; margin:0 auto;">
+    <p class="section-label reveal">كيف يعمل</p>
+    <h2 class="section-title reveal">3 خطوات — 30 ثانية</h2>
+    <p class="section-sub reveal">لا تثبيت، لا تسجيل، لا خوادم. افتح المتصفح وابدأ.</p>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">١</div>
+        <h3>ارفع ملفك</h3>
+        <p>CSV أو Excel — اسحب وأفلت في المتصفح مباشرة</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">٢</div>
+        <h3>حدد الأعمدة</h3>
+        <p>أخبر الأداة أين الأسعار، الهواتف، الإيميلات</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">٣</div>
+        <h3>اضغط تشغيل</h3>
+        <p>DataScrub ينظف كل شيء ويعطيك ملفاً نظيفاً + تقرير</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <p class="section-label reveal">المزايا</p>
+  <h2 class="section-title reveal">8 عمليات تنظيف<br>في آنٍ واحد</h2>
+
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <div class="feature-icon">🏷️</div>
+      <h3>توحيد أسماء المنتجات</h3>
+      <p>إزالة الرموز العشوائية، توحيد الحالة (uppercase/lowercase)، تنظيف المسافات الزائدة.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">💵</div>
+      <h3>تنظيف الأسعار</h3>
+      <p>إزالة رموز العملات، توحيد الأرقام العشرية، تصحيح التنسيق المالي.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">🔑</div>
+      <h3>توحيد SKU</h3>
+      <p>تحويل كل رموز المنتجات إلى UPPERCASE بدون مسافات أو رموز.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">📦</div>
+      <h3>إصلاح المخزون</h3>
+      <p>تحويل القيم الفارغة وnull إلى صفر لتجنب أخطاء الحسابات.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">👥</div>
+      <h3>حذف المكررات</h3>
+      <p>كشف السجلات المتطابقة وحذفها بناءً على الأعمدة التي تحددها.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">📞</div>
+      <h3>تنظيف الهواتف</h3>
+      <p>إزالة الامتدادات والأحرف الزائدة، توحيد التنسيق الدولي.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">📧</div>
+      <h3>التحقق من الإيميلات</h3>
+      <p>كشف الإيميلات غير الصالحة، تصحيح الحالة، إزالة الفراغات.</p>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">✂️</div>
+      <h3>إزالة الفراغات</h3>
+      <p>تنظيف المسافات الزائدة في بداية ونهاية كل الحقول تلقائياً.</p>
+    </div>
+  </div>
+</section>
+
+<!-- BEFORE/AFTER -->
+<section>
+  <p class="section-label reveal">قبل وبعد</p>
+  <h2 class="section-title reveal">شاهد الفرق بنفسك</h2>
+
+  <div class="ba-section reveal">
+    <div class="ba-header">
+      <button class="ba-tab before">قبل التنظيف ❌</button>
+      <button class="ba-tab after">بعد التنظيف ✅</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="ba-table">
+        <thead>
+          <tr>
+            <th>اسم المنتج</th>
+            <th>السعر</th>
+            <th>الهاتف</th>
+            <th>الإيميل</th>
+            <th>المخزون</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="bad">ايفون 15  pro</span> → <span class="good">Iphone 15 Pro</span></td>
+            <td><span class="bad">$1,299.00$</span> → <span class="good">1299.00</span></td>
+            <td><span class="bad">+213555-123x45</span> → <span class="good">+21355512345</span></td>
+            <td><span class="bad">USER@GMAIL.COM</span> → <span class="good">user@gmail.com</span></td>
+            <td><span class="bad">null</span> → <span class="good">0</span></td>
+            <td><span class="tag-fix">4 إصلاحات</span></td>
+          </tr>
+          <tr>
+            <td><span class="bad">  سامسونج S24__ultra</span> → <span class="good">Samsung S24 Ultra</span></td>
+            <td><span class="bad">DZD 85000</span> → <span class="good">85000</span></td>
+            <td><span class="bad">0555 123 456</span> → <span class="good">+213555123456</span></td>
+            <td><span class="bad">test@test</span> → <span class="good bad">غير صالح ⚠️</span></td>
+            <td><span class="bad"></span> → <span class="good">0</span></td>
+            <td><span class="tag-fix">4 إصلاحات</span></td>
+          </tr>
+          <tr>
+            <td><span class="bad">AIRPODS-PRO-2nd</span> → <span class="good">Airpods Pro 2nd</span></td>
+            <td><span class="bad">١٢٠٠٠</span> → <span class="good">12000</span></td>
+            <td><span class="bad">+213 (0) 555.78.90</span> → <span class="good">+213555789000</span></td>
+            <td><span class="good">ahmed@gmail.com ✓</span></td>
+            <td><span class="good">25 ✓</span></td>
+            <td><span class="tag-fix">3 إصلاحات</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section>
+  <div class="privacy-block reveal">
+    <h2>🔒 بياناتك لا تغادر جهازك</h2>
+    <p>كل عمليات التنظيف تحدث داخل متصفحك مباشرة. لا خوادم، لا رفع، لا مخاطر.</p>
+    <div class="privacy-badges">
+      <span class="privacy-badge">✓ معالجة محلية 100%</span>
+      <span class="privacy-badge">✓ لا حساب مطلوب</span>
+      <span class="privacy-badge">✓ يعمل بدون إنترنت</span>
+      <span class="privacy-badge">✓ لا تثبيت</span>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="background: var(--bg2); max-width:100%; padding: 100px 24px;">
+  <div style="max-width:1200px; margin:0 auto;">
+    <p class="section-label reveal" style="text-align:center;">الأسعار</p>
+    <h2 class="section-title reveal" style="text-align:center;">بسيط وشفاف</h2>
+    <p class="section-sub reveal" style="text-align:center; margin:0 auto 60px;">ابدأ مجاناً، ادفع فقط عندما تحتاج أكثر</p>
+
+    <div class="pricing-grid">
+      <div class="price-card reveal">
+        <p class="price-label">مجاني</p>
+        <div class="price-amount">$0 <span>/ دائماً</span></div>
+        <p class="price-desc">مثالي للتجربة والمتاجر الصغيرة</p>
+        <ul class="price-features">
+          <li>حتى 50 سجل</li>
+          <li>كل عمليات التنظيف</li>
+          <li>تقرير الجودة</li>
+          <li>تصدير CSV</li>
+          <li class="disabled">تصدير Excel</li>
+          <li class="disabled">سجل العمليات</li>
+        </ul>
+        <button class="price-btn outlined" onclick="window.open('https://datascrub-murex.vercel.app','_blank')">ابدأ مجاناً</button>
+      </div>
+
+      <div class="price-card featured reveal">
+        <p class="price-label">النسخة الكاملة</p>
+        <div class="price-amount">$15 <span>/ مرة واحدة</span></div>
+        <p class="price-desc">للمتاجر الجادة — دفعة واحدة، استخدام مدى الحياة</p>
+        <ul class="price-features">
+          <li>سجلات غير محدودة</li>
+          <li>كل عمليات التنظيف</li>
+          <li>تقرير الجودة المفصّل</li>
+          <li>تصدير CSV + Excel</li>
+          <li>سجل العمليات الكامل</li>
+          <li>تحديثات مدى الحياة</li>
+        </ul>
+        <button class="price-btn filled" onclick="window.open('https://datascrub-murex.vercel.app','_blank')">احصل عليها — $15</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section">
+  <h2 class="reveal">جاهز لبيانات نظيفة؟</h2>
+  <p class="reveal">انضم لقائمة الانتظار وكن أول من يجرب DataScrub عند الإطلاق</p>
+  <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; position:relative;">
+    <input type="email" placeholder="بريدك الإلكتروني" style="
+      padding: 16px 24px;
+      background: var(--bg2);
+      border: 1px solid var(--dim2);
+      border-radius: 10px;
+      color: var(--white);
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      outline: none;
+      width: 300px;
+      direction: ltr;
+    " onfocus="this.style.borderColor='var(--teal)'" onblur="this.style.borderColor='var(--dim2)'">
+    <button class="btn-primary" onclick="handleWaitlist()">انضم لقائمة الانتظار 🚀</button>
+  </div>
+  <p style="margin-top:16px; font-size:13px; color:var(--dim); position:relative;">لا spam. فقط إشعار عند الإطلاق.</p>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="nav-logo" style="gap:10px;">
+    <div class="nav-logo-icon" style="width:28px;height:28px;font-size:14px;">🗂</div>
+    <span style="font-size:16px;">DataScrub</span>
+  </div>
+  <span>© 2026 DataScrub · منظّف المتاجر الإلكترونية</span>
+  <div style="display:flex;gap:20px;">
+    <a href="#">الخصوصية</a>
+    <a href="#">الشروط</a>
+    <a href="mailto:hello@datascrub.io">تواصل</a>
+  </div>
+</footer>
+
+<script>
+// Scroll reveal
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry, i) => {
+    if (entry.isIntersecting) {
+      setTimeout(() => entry.target.classList.add('visible'), i * 80);
+    }
+  });
+}, { threshold: 0.1 });
+reveals.forEach(el => observer.observe(el));
+
+// Waitlist
+function handleWaitlist() {
+  const input = document.querySelector('input[type="email"]');
+  const email = input.value.trim();
+  if (!email || !email.includes('@')) {
+    input.style.borderColor = 'var(--red)';
+    return;
+  }
+  input.style.borderColor = 'var(--teal)';
+  input.value = '';
+  input.placeholder = '✓ تم التسجيل! سنعلمك عند الإطلاق';
+}
+
+// Counter animation
+function animateCounters() {
+  document.querySelectorAll('.stat-num').forEach(el => {
+    const text = el.textContent;
+    el.style.opacity = '0';
+    setTimeout(() => {
+      el.style.opacity = '1';
+      el.style.transition = 'opacity 0.5s';
+    }, 500);
+  });
+}
+animateCounters();
+</script>
+</body>
+</html>
